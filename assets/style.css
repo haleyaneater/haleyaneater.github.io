@@ -254,6 +254,25 @@ main {
   opacity: 0.75;
 }
 
+/* 公式 */
+.body .katex,
+.stem .katex,
+.answer-content .katex,
+.options .katex { font-size: 1.06em; }
+.katex-display {
+  margin: 0.55em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 0;
+}
+.tex-fallback {
+  padding: 1px 5px;
+  font-size: 0.92em;
+  color: var(--text);
+  background: var(--bg);
+  border-radius: 4px;
+}
+
 /* 内容卡片 */
 .chapter-title {
   display: flex;
@@ -303,6 +322,12 @@ main {
   line-height: 1.5;
 }
 .stem { font-weight: 500; }
+.figure {
+  display: block;
+  max-width: 100%;
+  margin: 10px 0 2px;
+  border-radius: 8px;
+}
 .options {
   display: flex;
   flex-direction: column;

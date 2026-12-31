@@ -12,6 +12,9 @@
 //     tags: 标签数组（用于筛选和搜索）
 //     笔记：title + body（body 里可用 **加粗**，换行直接回车）
 //     题目：stem 题干 + options 选项（不带 A/B/C/D，页面自动编号）+ answer 答案 + analysis 解析
+//     带图的题目加一个 figure 字段：figure: "assets/img/文件名.png"（图片放在 assets/img/ 下）
+//     公式：任何位置都可以写 LaTeX —— 行内写 $...$，独立成行写 $$...$$
+//           例：$x^2 + y^2 = r^2$、$$\frac{a}{b}$$、$\dfrac{1}{2}mv^2$、$\sqrt{3}$、$\vec{F}$、$\angle ABC$
 window.DATA_CHINESE = {
   id: "chinese",
   name: "语文",

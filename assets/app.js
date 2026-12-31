@@ -12,11 +12,49 @@
       .replace(/'/g, "&#39;");
   }
 
-  /* 文本格式化：先转义 HTML，再支持 **加粗** 和换行 */
+  /* 把一段 LaTeX 交给 KaTeX 渲染成 HTML；失败时退回显示源码 */
+  function katexHtml(tex, display) {
+    try {
+      if (window.katex) {
+        return window.katex.renderToString(tex, {
+          displayMode: display,
+          throwOnError: false,
+          strict: "ignore"
+        });
+      }
+    } catch (e) { /* 忽略，走降级显示 */ }
+    return '<code class="tex-fallback">' + esc(tex) + "</code>";
+  }
+
+  /*
+   * 文本格式化：
+   *   1. 先转义 HTML，避免内容里的尖括号被当成标签
+   *   2. **加粗**、换行转 <br>
+   *   3. 公式：$$...$$ 独立成行显示，$...$ 行内显示（LaTeX 语法，KaTeX 渲染）
+   */
   function fmt(s) {
-    var html = esc(s);
+    var text = String(s == null ? "" : s);
+    var maths = [];
+
+    // 独立公式 $$...$$（连同两侧换行一起吸收，避免多出空行）
+    text = text.replace(/\n?\$\$([\s\S]+?)\$\$\n?/g, function (_, tex) {
+      maths.push({ tex: tex, display: true });
+      return "\u0000" + (maths.length - 1) + "\u0000";
+    });
+    // 行内公式 $...$
+    text = text.replace(/\$([^$\n]+?)\$/g, function (_, tex) {
+      maths.push({ tex: tex, display: false });
+      return "\u0000" + (maths.length - 1) + "\u0000";
+    });
+
+    var html = esc(text);
     html = html.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-    return html.replace(/\n/g, "<br>");
+    html = html.replace(/\n/g, "<br>");
+    html = html.replace(/\u0000(\d+)\u0000/g, function (_, n) {
+      var m = maths[+n];
+      return katexHtml(m.tex, m.display);
+    });
+    return html;
   }
 
   /* 六个学科数据文件，按需增删 */
@@ -97,9 +135,14 @@
       answerHtml += '<div class="answer-row"><span class="answer-label">解析</span><div class="answer-content">' + fmt(it.analysis) + "</div></div>";
     }
 
+    var figureHtml = it.figure
+      ? '<img class="figure" src="' + esc(it.figure) + '" alt="题目配图" loading="lazy">'
+      : "";
+
     return '<article class="item item-question">' +
       '<div class="item-head"><span class="badge badge-q">题目</span>' + ctxLabel + "</div>" +
       '<div class="stem">' + fmt(it.stem || "") + "</div>" +
+      figureHtml +
       optionsHtml +
       tagsHtml +
       (answerHtml

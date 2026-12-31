@@ -6,6 +6,8 @@
   <title>我的学习笔记</title>
   <meta name="description" content="高中各科知识点与题目整理，按科目、章节、标签筛选，支持关键词搜索。">
   <link rel="stylesheet" href="assets/style.css">
+  <!-- KaTeX：在本地渲染 LaTeX 公式，不依赖外网 CDN -->
+  <link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
 </head>
 <body>
   <header class="site-header">
@@ -20,6 +22,9 @@
   <main id="app" class="wrap"></main>
 
   <footer class="site-footer">内容持续更新中 · 由 GitHub Pages 托管</footer>
+
+  <!-- KaTeX 公式渲染引擎（本地文件） -->
+  <script src="assets/vendor/katex/katex.min.js"></script>
 
   <!-- 每个学科一个数据文件，以后加科目就在下面加一行 -->
   <script src="data/chinese.js"></script>

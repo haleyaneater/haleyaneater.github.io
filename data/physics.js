@@ -37,17 +37,17 @@ window.DATA_PHYSICS = {
       chapter: "p-2",
       title: "匀变速直线运动三个基本公式",
       tags: ["匀变速直线运动", "运动学公式"],
-      body: "**速度公式**：v = v₀ + at\n**位移公式**：x = v₀t + ½at²\n**速度-位移关系**：v² − v₀² = 2ax\n三个公式共涉及 v₀、v、a、x、t 五个量，已知其中三个可求另外两个。"
+      body: "**速度公式**\n$$v = v_0 + at$$\n**位移公式**\n$$x = v_0 t + \\frac{1}{2} a t^2$$\n**速度-位移关系**\n$$v^2 - v_0^2 = 2ax$$\n三个公式共涉及 $v_0$、$v$、$a$、$x$、$t$ 五个量，已知其中三个可求另外两个。"
     },
     {
       id: "p-q-2",
       kind: "question",
       chapter: "p-2",
       tags: ["匀变速直线运动", "运动学公式"],
-      stem: "一物体由静止开始以 2 m/s² 的加速度做匀加速直线运动，3 s 末的速度大小为",
-      options: ["3 m/s", "5 m/s", "6 m/s", "9 m/s"],
+      stem: "一物体由静止开始以 $2\\ \\mathrm{m/s^2}$ 的加速度做匀加速直线运动，$3\\ \\mathrm{s}$ 末的速度大小为",
+      options: ["$3\\ \\mathrm{m/s}$", "$5\\ \\mathrm{m/s}$", "$6\\ \\mathrm{m/s}$", "$9\\ \\mathrm{m/s}$"],
       answer: "C",
-      analysis: "由 v = v₀ + at，v₀ = 0，a = 2 m/s²，t = 3 s，得 v = 2 × 3 = 6 m/s。"
+      analysis: "由 $v = v_0 + at$，$v_0 = 0$，$a = 2\\ \\mathrm{m/s^2}$，$t = 3\\ \\mathrm{s}$，得 $v = 2 \\times 3 = 6\\ \\mathrm{m/s}$。"
     }
   ]
 };
