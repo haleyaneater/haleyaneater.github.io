@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>我的学习笔记</title>
+  <meta name="description" content="高中各科知识点与题目整理，按科目、章节、标签筛选，支持关键词搜索。">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#/">我的学习笔记</a>
+      <div class="search-box">
+        <input id="searchInput" type="search" placeholder="搜索知识点、题目、标签…" autocomplete="off" aria-label="搜索">
+      </div>
+    </div>
+  </header>
+
+  <main id="app" class="wrap"></main>
+
+  <footer class="site-footer">内容持续更新中 · 由 GitHub Pages 托管</footer>
+
+  <!-- 每个学科一个数据文件，以后加科目就在下面加一行 -->
+  <script src="data/chinese.js"></script>
+  <script src="data/math.js"></script>
+  <script src="data/english.js"></script>
+  <script src="data/physics.js"></script>
+  <script src="data/chemistry.js"></script>
+  <script src="data/biology.js"></script>
+
+  <script src="assets/app.js"></script>
+</body>
+</html>
