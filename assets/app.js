@@ -821,16 +821,110 @@
     });
 
     var html = head + '<div class="search-head"><h1>搜索：“' + esc(q) + '”</h1>' +
-      '<p class="muted">共找到 ' + hits.length + " 条结果</p></div>";
+      '<p class="muted">共找到 ' + hits.length + " 条结果 · 右下角 ↑↓ 可逐条切换</p></div>";
     if (!hits.length) {
       html += '<p class="empty">没有找到相关内容，换个关键词试试。</p>';
     } else {
-      html += hits.map(function (h) {
-        if (h.bank) return bankCardHtml(h.bank, h.p, h.idx, { mode: "search" });
-        return itemHtml(h.s, h.it, { mode: "search" });
+      html += hits.map(function (h, n) {
+        var card = h.bank
+          ? bankCardHtml(h.bank, h.p, h.idx, { mode: "search" })
+          : itemHtml(h.s, h.it, { mode: "search" });
+        return '<div class="hit" id="hit-' + n + '">' + card + "</div>";
       }).join("");
     }
+    searchCtx.rendered = hits.length;
     return html;
+  }
+
+  /* ---------- 搜索结果导航：↑↓ 逐条切换，切换到的结果内关键词柔和高亮并放大 ---------- */
+  var searchCtx = { q: "", idx: 0, count: 0, rendered: 0, terms: [] };
+
+  function escRe(s) {
+    return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+
+  function clearSearchMarks() {
+    if (typeof document.querySelectorAll !== "function") return;
+    var marks = document.querySelectorAll("mark.search-hit");
+    for (var i = 0; i < marks.length; i++) {
+      var m = marks[i];
+      var parent = m.parentNode;
+      if (!parent) continue;
+      parent.replaceChild(document.createTextNode(m.textContent), m);
+      parent.normalize();
+    }
+  }
+
+  function highlightCard(el, terms) {
+    if (!el || !terms.length) return;
+    var re = new RegExp("(" + terms.map(escRe).join("|") + ")", "gi");
+    var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (n) {
+        var v = n.nodeValue;
+        if (!v || !v.trim()) return NodeFilter.FILTER_REJECT;
+        var tag = n.parentNode.nodeName;
+        if (tag === "SCRIPT" || tag === "STYLE" || tag === "MARK") return NodeFilter.FILTER_REJECT;
+        if (n.parentNode.closest && n.parentNode.closest(".katex")) return NodeFilter.FILTER_REJECT;
+        var low = v.toLowerCase();
+        for (var i = 0; i < terms.length; i++) {
+          if (low.indexOf(terms[i]) !== -1) return NodeFilter.FILTER_ACCEPT;
+        }
+        return NodeFilter.FILTER_REJECT;
+      }
+    });
+    var nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(function (n) {
+      var frag = document.createDocumentFragment();
+      var last = 0, m;
+      re.lastIndex = 0;
+      while ((m = re.exec(n.nodeValue)) !== null) {
+        if (m.index > last) frag.appendChild(document.createTextNode(n.nodeValue.slice(last, m.index)));
+        var mk = document.createElement("mark");
+        mk.className = "search-hit";
+        mk.textContent = m[0];
+        frag.appendChild(mk);
+        last = m.index + m[0].length;
+        if (!m[0].length) re.lastIndex++;
+      }
+      if (last < n.nodeValue.length) frag.appendChild(document.createTextNode(n.nodeValue.slice(last)));
+      n.parentNode.replaceChild(frag, n);
+    });
+  }
+
+  function setupSearchNav(q, count) {
+    clearSearchMarks();
+    if (typeof document.createElement !== "function") return;
+    if (searchCtx.q !== q) {
+      searchCtx.q = q;
+      searchCtx.idx = 0;
+    }
+    searchCtx.count = count;
+    searchCtx.terms = q.toLowerCase().split(/\s+/).filter(Boolean);
+    var old = document.getElementById("search-nav");
+    if (old) old.remove();
+    if (!count) return;
+    if (searchCtx.idx >= count) searchCtx.idx = 0;
+    var nav = document.createElement("div");
+    nav.className = "search-nav";
+    nav.id = "search-nav";
+    nav.innerHTML =
+      '<button type="button" data-sn="-1" title="上一个结果" aria-label="上一个结果">↑</button>' +
+      '<span class="sn-count">' + (searchCtx.idx + 1) + " / " + count + "</span>" +
+      '<button type="button" data-sn="1" title="下一个结果" aria-label="下一个结果">↓</button>';
+    document.body.appendChild(nav);
+    highlightCard(document.getElementById("hit-" + searchCtx.idx), searchCtx.terms);
+    nav.addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest("[data-sn]") : null;
+      if (!b || !searchCtx.count) return;
+      var d = parseInt(b.getAttribute("data-sn"), 10);
+      searchCtx.idx = (searchCtx.idx + d + searchCtx.count) % searchCtx.count;
+      clearSearchMarks();
+      var el = document.getElementById("hit-" + searchCtx.idx);
+      highlightCard(el, searchCtx.terms);
+      nav.querySelector(".sn-count").textContent = (searchCtx.idx + 1) + " / " + searchCtx.count;
+      if (el && el.scrollIntoView) el.scrollIntoView({ block: "center", behavior: "smooth" });
+    });
   }
 
   var app = document.getElementById("app");
@@ -842,11 +936,21 @@
     var path = qi === -1 ? raw : raw.slice(0, qi);
     var params = new URLSearchParams(qi === -1 ? "" : raw.slice(qi + 1));
 
+    /* 离开搜索页：清理结果导航与关键词高亮 */
+    if (path !== "/search" && typeof document.querySelectorAll === "function") {
+      var staleNav = document.getElementById("search-nav");
+      if (staleNav) {
+        clearSearchMarks();
+        staleNav.remove();
+      }
+    }
+
     var focusId = "";
     if (path === "/search") {
       var q = (params.get("q") || "").trim();
       if (searchInput.value !== q) searchInput.value = q;
       app.innerHTML = renderSearch(q);
+      setupSearchNav(q, searchCtx.rendered);
     } else if (path.indexOf("/bank/") === 0) {
       var rest = path.slice(6);
       var isProof = /\/proof$/.test(rest);
