@@ -353,6 +353,13 @@ main {
   border: 1px solid var(--border);
   border-radius: 50%;
 }
+.body p { margin: 0 0 8px; }
+.body p:last-child { margin-bottom: 0; }
+.table-wrap { overflow-x: auto; margin: 8px 0; }
+.md-table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.6; }
+.md-table th,
+.md-table td { padding: 6px 8px; border: 1px solid var(--border); text-align: left; vertical-align: top; }
+.md-table th { background: var(--bg); font-weight: 500; white-space: nowrap; }
 .tags {
   display: flex;
   flex-wrap: wrap;

@@ -57,7 +57,7 @@
     return html;
   }
 
-  /* 六个学科数据文件，按需增删 */
+  /* 各学科的定义文件（data/xx.js），按需增删 */
   var subjects = [
     window.DATA_CHINESE,
     window.DATA_MATH,
@@ -65,32 +65,117 @@
     window.DATA_PHYSICS,
     window.DATA_CHEMISTRY,
     window.DATA_BIOLOGY
-  ]
-    .filter(Boolean)
-    .map(function (s) {
-      s.chapters = s.chapters || [];
-      s.items = s.items || [];
-      var byId = {};
-      s.chapters.forEach(function (c) { byId[c.id] = c.name; });
-      s.items.forEach(function (it) {
-        it.tags = it.tags || [];
-        it.kind = it.kind || "question";
-        if (it.kind === "question") it.options = it.options || [];
-      });
-      s.chapterName = function (id) { return byId[id] || "未分章"; };
-      s.notes = s.items.filter(function (it) { return it.kind === "note"; }).length;
-      s.questions = s.items.length - s.notes;
-      return s;
-    });
+  ].filter(Boolean);
 
   var subjectById = {};
-  subjects.forEach(function (s) { subjectById[s.id] = s; });
+  subjects.forEach(function (s) {
+    s.chapters = s.chapters || [];
+    s.items = s.items || [];
+    subjectById[s.id] = s;
+  });
+
+  /* 把 "## 标题" 开头的长文档切成若干小节，每节成为一条笔记 */
+  function splitSections(body) {
+    var lines = String(body || "").replace(/\r\n/g, "\n").split("\n");
+    var secs = [];
+    var cur = null;
+    lines.forEach(function (line) {
+      var m = /^##\s+(.+?)\s*$/.exec(line);
+      if (m) {
+        cur = { title: m[1], lines: [] };
+        secs.push(cur);
+      } else if (cur) {
+        cur.lines.push(line);
+      }
+    });
+    return secs
+      .map(function (x) { return { title: x.title, body: x.lines.join("\n").trim() }; })
+      .filter(function (x) { return x.title && x.body; });
+  }
+
+  /* 导入长文档（data/docs.js 等文件往 window.SITE_DOCS 里 push 的对象） */
+  (window.SITE_DOCS || []).forEach(function (doc, di) {
+    var s = subjectById[doc.subject];
+    if (!s || !doc.body) return;
+    if (!s.chapters.some(function (c) { return c.id === doc.chapterId; })) {
+      s.chapters.push({ id: doc.chapterId, name: doc.chapter });
+    }
+    var sections = splitSections(doc.body);
+    if (!sections.length) {
+      sections = [{ title: doc.title || "知识点", body: doc.body.trim() }];
+    }
+    sections.forEach(function (sec, i) {
+      s.items.push({
+        id: doc.chapterId + "-" + (di + 1) + "-" + (i + 1),
+        kind: "note",
+        chapter: doc.chapterId,
+        tags: (doc.tags || []).slice(),
+        title: sec.title,
+        body: sec.body
+      });
+    });
+  });
+
+  subjects.forEach(function (s) {
+    var byId = {};
+    s.chapters.forEach(function (c) { byId[c.id] = c.name; });
+    s.chapterName = function (id) { return byId[id] || "未分章"; };
+    s.items.forEach(function (it) {
+      it.tags = it.tags || [];
+      it.kind = it.kind || "question";
+      if (it.kind === "question") it.options = it.options || [];
+    });
+    s.notes = s.items.filter(function (it) { return it.kind === "note"; }).length;
+    s.questions = s.items.length - s.notes;
+  });
 
   function subjectHref(id, ch, tag) {
     var qs = [];
     if (ch) qs.push("ch=" + encodeURIComponent(ch));
     if (tag) qs.push("tag=" + encodeURIComponent(tag));
     return "#/s/" + encodeURIComponent(id) + (qs.length ? "?" + qs.join("&") : "");
+  }
+
+  /* Markdown 表格 → HTML 表格 */
+  function tableHtml(rows) {
+    function cells(r) {
+      return r.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(function (c) { return c.trim(); });
+    }
+    var hasHead = rows.length > 1 && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(rows[1]);
+    var data = rows.filter(function (_, idx) { return !(hasHead && idx === 1); });
+    var html = '<div class="table-wrap"><table class="md-table">';
+    data.forEach(function (row, idx) {
+      var tag = hasHead && idx === 0 ? "th" : "td";
+      html += "<tr>" + cells(row).map(function (c) {
+        return "<" + tag + ">" + fmt(c) + "</" + tag + ">";
+      }).join("") + "</tr>";
+    });
+    return html + "</table></div>";
+  }
+
+  /* 块级排版：段落、换行、表格（供笔记正文使用） */
+  function blocks(src) {
+    var lines = String(src == null ? "" : src).replace(/\r\n/g, "\n").split("\n");
+    var out = [];
+    var i = 0;
+    while (i < lines.length) {
+      var line = lines[i];
+      if (!line.trim()) { i++; continue; }
+      if (/^\s*\|.*\|\s*$/.test(line)) {
+        var rows = [];
+        while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) { rows.push(lines[i]); i++; }
+        out.push(tableHtml(rows));
+        continue;
+      }
+      var buf = [];
+      while (i < lines.length && lines[i].trim() && !/^\s*\|.*\|\s*$/.test(lines[i])) {
+        var cur = lines[i].replace(/^#{1,6}\s+/, "");
+        buf.push(cur);
+        i++;
+      }
+      out.push("<p>" + fmt(buf.join("\n")) + "</p>");
+    }
+    return out.join("");
   }
 
   function itemHtml(s, it, ctx) {
@@ -115,7 +200,7 @@
       return '<article class="item item-note">' +
         '<div class="item-head"><span class="badge badge-note">笔记</span>' + ctxLabel + "</div>" +
         '<div class="title">' + esc(it.title || "") + "</div>" +
-        '<div class="body">' + fmt(it.body || "") + "</div>" +
+        '<div class="body">' + blocks(it.body || "") + "</div>" +
         tagsHtml +
         "</article>";
     }
