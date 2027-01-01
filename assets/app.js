@@ -152,6 +152,44 @@
     }
   });
 
+  /*
+   * 题目校对状态：pending 未校对 / ok 已通过 / bad 有问题
+   * 数据文件里的 proof 是基准；在“题目校对”页点按钮时把结果先记在浏览器 localStorage（覆盖基准），
+   * 页面上可以“复制校对清单”发给我，我再把结果写回数据文件（同步到所有设备）
+   */
+  var PROOF_KEY = "bank-proof-v1";
+  var PROOF_TEXT = { pending: "未校对", ok: "已通过", bad: "有问题" };
+
+  function proofStore() {
+    try {
+      var ls = window.localStorage;
+      if (!ls) return {};
+      return JSON.parse(ls.getItem(PROOF_KEY) || "{}") || {};
+    } catch (e) { return {}; }
+  }
+  function proofOf(bank, p) {
+    var all = proofStore();
+    var v = all[bank.subject + ":" + p.id] || p.proof || "pending";
+    return PROOF_TEXT[v] ? v : "pending";
+  }
+  function proofSet(bank, p, v) {
+    try {
+      var ls = window.localStorage;
+      if (!ls) return;
+      var all = proofStore();
+      all[bank.subject + ":" + p.id] = v;
+      ls.setItem(PROOF_KEY, JSON.stringify(all));
+    } catch (e) { /* 忽略：无痕模式等存不了 */ }
+  }
+  function proofCounts(bank) {
+    var c = { pending: 0, ok: 0, bad: 0 };
+    bank.problems.forEach(function (p) { c[proofOf(bank, p)]++; });
+    return c;
+  }
+  function proofBadgeHtml(st) {
+    return '<span class="proof-tag proof-' + st + '" data-proof-tag>' + PROOF_TEXT[st] + "</span>";
+  }
+
   function subjectHref(id, ch, tag) {
     var qs = [];
     if (ch) qs.push("ch=" + encodeURIComponent(ch));
@@ -337,8 +375,10 @@
       '<section class="bank-sec"><div class="sec-label sec-review">点评</div><div class="sec-body">' + reviewBody + "</div></section>";
 
     return '<article class="item item-question bank-item' + (interactive ? " is-choice" : " is-revealed") + '" id="p-' + esc(p.id) + '"' +
+      ' data-proof="' + proofOf(bank, p) + '"' +
       (interactive ? ' data-answer-key="' + esc(p.answerKey) + '"' : "") + ">" +
-      '<div class="item-head"><span class="badge badge-q">题目</span><span class="bank-id">' + esc(p.id) + "</span>" + ctxLabel + "</div>" +
+      '<div class="item-head"><span class="badge badge-q">题目</span><span class="bank-id">' + esc(p.id) + "</span>" +
+      proofBadgeHtml(proofOf(bank, p)) + ctxLabel + "</div>" +
       titleHtml +
       '<section class="bank-sec bank-sec-stem"><div class="sec-label sec-stem">题目</div>' +
       '<div class="stem">' + fmt(p.stem || "") + "</div>" +
@@ -428,9 +468,96 @@
     return '<nav class="crumbs"><a href="#/">首页</a><span>/</span><a href="' + subjectHref(bank.subject, "", "") + '">' +
       esc(s ? s.name : bank.subject) + '</a><span>/</span><b>题库</b></nav>' +
       '<div class="subject-head"><div class="subject-head-text"><h1>' + esc(s ? s.name : "") + "题库</h1>" +
-      '<p class="muted">按 一级 / 二级 / 三级 标签筛选，标签可多选，再点一次取消</p></div></div>' +
+      '<p class="muted">按 一级 / 二级 / 三级 标签筛选，标签可多选，再点一次取消</p></div>' +
+      '<a class="bank-entry" href="#/bank/' + encodeURIComponent(bank.subject) + '/proof">' +
+      '<span class="bank-entry-title">题目校对</span>' +
+      '<span class="bank-entry-meta">已校对 ' + (proofCounts(bank).ok + proofCounts(bank).bad) + " / " + bank.problems.length + " 题</span></a></div>" +
       '<div class="filters">' + row1 + row2 + row3 + "</div>" +
       summary + content;
+  }
+
+  /* ---------- 题目校对页（只显示 OCR 出来的文字，不显示原题图片） ---------- */
+
+  function proofCardHtml(bank, p) {
+    var st = proofOf(bank, p);
+    var tags = p.l1.concat(p.l2).concat(p.l3).map(function (t) {
+      return '<span class="tag">' + esc(t) + "</span>";
+    }).join("");
+    function sec(cls, label, body, emptyText) {
+      return '<section class="bank-sec"><div class="sec-label ' + cls + '">' + label + "</div>" +
+        '<div class="sec-body">' + (body ? blocks(body) : '<p class="muted">' + emptyText + "</p>") + "</div></section>";
+    }
+    var optionsHtml = "";
+    if (p.options.length) {
+      optionsHtml = '<ul class="options">' + p.options.map(function (o, i) {
+        return '<li><span class="opt-letter">' + "ABCDEFGH".charAt(i) + '</span><span>' + fmt(o) + "</span></li>";
+      }).join("") + "</ul>";
+    }
+    var btn = function (val, cls, text) {
+      return '<button type="button" class="proof-btn' + (cls ? " " + cls : "") + (st === val ? " active" : "") +
+        '" data-proof-set="' + val + '">' + text + "</button>";
+    };
+    return '<article class="item bank-item proof-item" id="proof-' + esc(p.id) + '"' +
+      ' data-proof-id="' + esc(p.id) + '" data-proof-subject="' + esc(bank.subject) + '" data-proof="' + st + '">' +
+      '<div class="item-head"><span class="bank-id">' + esc(p.id) + "</span>" + proofBadgeHtml(st) + "</div>" +
+      (tags ? '<div class="tags">' + tags + "</div>" : "") +
+      '<section class="bank-sec bank-sec-stem"><div class="sec-label sec-stem">题目</div>' +
+      '<div class="stem">' + fmt(p.stem || "") + "</div>" + optionsHtml + "</section>" +
+      sec("sec-answer", "答案", p.answer, "暂无答案") +
+      sec("sec-analysis", "解析", p.analysis, "暂无解析") +
+      sec("sec-review", "点评", p.review, "暂无点评") +
+      '<div class="proof-actions">' + btn("ok", "proof-btn-ok", "OCR 正确 · 通过") + btn("bad", "proof-btn-bad", "有问题") + btn("pending", "", "撤回") + "</div>" +
+      "</article>";
+  }
+
+  function proofReport(bank) {
+    var c = proofCounts(bank);
+    var groups = { ok: [], bad: [], pending: [] };
+    bank.problems.forEach(function (p) { groups[proofOf(bank, p)].push(p.id); });
+    var d = new Date();
+    function pad(n) { return n < 10 ? "0" + n : "" + n; }
+    return [
+      "数学题库校对结果（" + d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + "）",
+      "共 " + bank.problems.length + " 题：通过 " + c.ok + " · 有问题 " + c.bad + " · 未校对 " + c.pending,
+      "通过：" + (groups.ok.join("、") || "无"),
+      "有问题：" + (groups.bad.join("、") || "无"),
+      "未校对：" + (groups.pending.join("、") || "无")
+    ].join("\n");
+  }
+
+  function renderProof(bank, params) {
+    var s = subjectById[bank.subject];
+    var base = "#/bank/" + encodeURIComponent(bank.subject) + "/proof";
+    var f = params.get("f") || "all";
+    if (!PROOF_TEXT[f]) f = "all";
+    var c = proofCounts(bank);
+    var total = bank.problems.length;
+    var shown = bank.problems.filter(function (p) { return f === "all" || proofOf(bank, p) === f; });
+    var tabs = [["all", "全部", total], ["pending", "未校对", c.pending], ["ok", "已通过", c.ok], ["bad", "有问题", c.bad]]
+      .map(function (t) {
+        return '<a class="chip' + (f === t[0] ? " active" : "") + '" href="' + base + (t[0] === "all" ? "" : "?f=" + t[0]) + '">' +
+          t[1] + "<i>" + t[2] + "</i></a>";
+      }).join("");
+
+    var content;
+    if (!total) {
+      content = '<p class="empty">题库里还没有题目。</p>';
+    } else if (!shown.length) {
+      content = '<p class="empty">这个状态下暂时没有题目，<a href="' + base + '">看全部</a>。</p>';
+    } else {
+      content = shown.map(function (p) { return proofCardHtml(bank, p); }).join("");
+    }
+
+    return '<nav class="crumbs"><a href="#/">首页</a><span>/</span><a href="' + subjectHref(bank.subject, "", "") + '">' +
+      esc(s ? s.name : bank.subject) + '</a><span>/</span><a href="#/bank/' + encodeURIComponent(bank.subject) + '">题库</a><span>/</span><b>校对</b></nav>' +
+      '<div class="subject-head"><div class="subject-head-text"><h1>' + esc(s ? s.name : "") + "题目校对</h1>" +
+      '<p class="muted">逐题核对 OCR 识别出的题目、答案、解析是否与原题一致：没问题点“通过”，有问题点“有问题”，并在 ima 的表格里记下编号和问题。</p></div>' +
+      '<a class="bank-entry" href="#/bank/' + encodeURIComponent(bank.subject) + '">' +
+      '<span class="bank-entry-title">返回题库</span><span class="bank-entry-meta">' + total + " 题</span></a></div>" +
+      '<div class="proof-bar"><span class="proof-progress">已校对 <b>' + (c.ok + c.bad) + "</b> / " + total +
+      " 题（通过 " + c.ok + " · 有问题 " + c.bad + " · 未校对 " + c.pending + "）</span>" +
+      '<button type="button" class="proof-btn" data-copy-proof="' + esc(bank.subject) + '">复制校对清单</button></div>' +
+      '<div class="filters">' + tabs + "</div>" + content;
   }
 
   function renderHome() {
@@ -580,11 +707,15 @@
       if (searchInput.value !== q) searchInput.value = q;
       app.innerHTML = renderSearch(q);
     } else if (path.indexOf("/bank/") === 0) {
-      var bid = decodeURIComponent(path.slice(6));
+      var rest = path.slice(6);
+      var isProof = /\/proof$/.test(rest);
+      var bid = decodeURIComponent(isProof ? rest.replace(/\/proof$/, "") : rest);
       var bank = banks[bid];
       if (searchInput.value) searchInput.value = "";
       if (!bank) {
         app.innerHTML = '<p class="empty">没有找到这个题库，<a href="#/">回到首页</a>。</p>';
+      } else if (isProof) {
+        app.innerHTML = renderProof(bank, params);
       } else {
         app.innerHTML = renderBank(bank, params);
         focusId = params.get("focus") || "";
@@ -623,6 +754,44 @@
   });
 
   app.addEventListener("click", function (e) {
+    /* 校对页：通过 / 有问题 / 撤回 */
+    var pbtn = e.target.closest ? e.target.closest("[data-proof-set]") : null;
+    if (pbtn) {
+      var pcard = pbtn.closest(".proof-item");
+      if (!pcard) return;
+      var pbank = banks[pcard.getAttribute("data-proof-subject")];
+      var pid = pcard.getAttribute("data-proof-id");
+      if (!pbank) return;
+      var prob = null;
+      pbank.problems.forEach(function (x) { if (x.id === pid) prob = x; });
+      if (!prob) return;
+      proofSet(pbank, prob, pbtn.getAttribute("data-proof-set"));
+      var keepY = window.scrollY || 0;
+      route();
+      window.scrollTo(0, keepY);
+      return;
+    }
+
+    /* 校对页：复制校对清单，方便发给我写回数据 */
+    var cbtn = e.target.closest ? e.target.closest("[data-copy-proof]") : null;
+    if (cbtn) {
+      var cbank = banks[cbtn.getAttribute("data-copy-proof")];
+      if (!cbank) return;
+      var report = proofReport(cbank);
+      var restore = function (txt) {
+        cbtn.textContent = txt;
+        setTimeout(function () { cbtn.textContent = "复制校对清单"; }, 1800);
+      };
+      try {
+        if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(report).then(function () { restore("已复制 ✓"); }, function () { window.prompt("复制下面的校对清单：", report); });
+          return;
+        }
+      } catch (err) { /* 走下面的降级 */ }
+      window.prompt("复制下面的校对清单：", report);
+      return;
+    }
+
     /* 选择题：点选项判断对错，展开答案 / 解析 / 点评 */
     var pick = e.target.closest ? e.target.closest("[data-pick]") : null;
     if (pick) {
