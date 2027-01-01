@@ -178,6 +178,36 @@ window.BANK_MATH = {
         "backup/images/M0006-1.jpg",
         "backup/images/M0006-2.jpg"
       ]
+    },
+    {
+      "id": "M0007",
+      "date": "2027-01-01",
+      "title": "",
+      "l1": [
+        "组合"
+      ],
+      "l2": [
+        "略难"
+      ],
+      "l3": [
+        "枚举"
+      ],
+      "stem": "已知字母 $x,y,z$ 各有两个，现将这 $6$ 个字母排成一排，若有且仅有一组字母相邻（如 $xxyzyz$），则不同的排法共有（　　）种．",
+      "options": [
+        "$36$",
+        "$30$",
+        "$24$",
+        "$16$"
+      ],
+      "answer": "A",
+      "analysis": "若 $xx$ 相邻：$xxyzyz$，$yxxzyz$，$yzxxyz$，$zyxxyz$，$xxzyzy$，$zxxyzy$，$yzxxzy$，$zyxxzy$，$zyzxxy$，$yzyzxx$，$yzyxxz$，$zyzyxx$，一共 $12$ 种．\n\n同理：$yy$ 相邻、$zz$ 相邻也各有 $12$ 种，\n\n$\therefore$ 一共 $36$ 种，故选 A．",
+      "review": "",
+      "answerKey": "A",
+      "proof": "pending",
+      "srcimg": [
+        "backup/images/M0007-1.jpg",
+        "backup/images/M0007-2.jpg"
+      ]
     }
   ]
 };
