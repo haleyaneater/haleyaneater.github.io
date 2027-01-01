@@ -480,9 +480,13 @@
 
   function proofCardHtml(bank, p) {
     var st = proofOf(bank, p);
-    var tags = p.l1.concat(p.l2).concat(p.l3).map(function (t) {
-      return '<span class="tag">' + esc(t) + "</span>";
-    }).join("");
+    var tags = [];
+    [["l1", p.l1], ["l2", p.l2], ["l3", p.l3]].forEach(function (pair) {
+      pair[1].forEach(function (t) {
+        tags.push('<span class="tag tag-' + pair[0] + '">' + esc(t) + "</span>");
+      });
+    });
+    tags = tags.join("");
     function sec(cls, label, body, emptyText) {
       return '<section class="bank-sec"><div class="sec-label ' + cls + '">' + label + "</div>" +
         '<div class="sec-body">' + (body ? blocks(body) : '<p class="muted">' + emptyText + "</p>") + "</div></section>";
