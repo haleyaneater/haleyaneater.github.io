@@ -13,6 +13,10 @@
   --badge-note-fg: #17703a;
   --badge-q-bg: #e8efff;
   --badge-q-fg: #1d4ed8;
+  --ok: #15803d;
+  --ok-soft: #e8f7ee;
+  --bad: #dc2626;
+  --bad-soft: #fdecec;
   --shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
   --header-bg: rgba(246, 247, 249, 0.9);
 }
@@ -33,6 +37,10 @@
     --badge-note-fg: #7fdc9f;
     --badge-q-bg: #1b2740;
     --badge-q-fg: #9cc0ff;
+    --ok: #4ade80;
+    --ok-soft: #12301f;
+    --bad: #f87171;
+    --bad-soft: #3a1616;
     --shadow: none;
     --header-bg: rgba(15, 17, 21, 0.9);
   }
@@ -442,7 +450,70 @@ a.item-ctx:hover { color: var(--accent); }
 .bank-summary b { color: var(--text); font-weight: 600; }
 .bank-summary a { color: var(--accent); text-decoration: none; }
 .bank-summary a:hover { text-decoration: underline; }
-.bank-no { flex: none; font-size: 12px; color: var(--muted); }
+.bank-id { flex: none; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: 0.3px; }
+
+/* 题目 / 答案 / 解析 / 点评 四个部分 */
+.bank-sec { margin-top: 12px; }
+.bank-sec:first-of-type { margin-top: 4px; }
+.sec-label {
+  margin: 0 0 4px;
+  font-family: "DengXian", "等线", "Microsoft YaHei", "PingFang SC", sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0.5px;
+  color: var(--text);
+}
+.sec-body p { margin: 0 0 6px; }
+.sec-body p:last-child { margin-bottom: 0; }
+.sec-body .katex { font-size: 1.06em; }
+.sec-body .muted { font-size: 13px; }
+.bank-reveal {
+  margin-top: 12px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--border);
+}
+.bank-reveal .bank-sec { margin-top: 14px; }
+.pick-result {
+  margin-top: 14px;
+  padding: 8px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 8px;
+}
+.pick-result.ok { color: var(--ok); background: var(--ok-soft); }
+.pick-result.bad { color: var(--bad); background: var(--bad-soft); }
+.bank-item.is-correct .sec-answer,
+.bank-item.is-correct .sec-analysis { color: var(--ok); }
+.bank-item.is-wrong .sec-answer,
+.bank-item.is-wrong .sec-analysis { color: var(--bad); }
+
+/* 选择题选项按钮 */
+.bank-options li { display: block; }
+.option-btn {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 12px;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.option-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
+.option-btn .opt-letter { margin-top: 3px; }
+.option-btn .opt-text { min-width: 0; }
+.option-btn.selected { border-color: var(--accent); background: var(--accent-soft); }
+.option-btn.correct { border-color: var(--ok); background: var(--ok-soft); }
+.option-btn.correct .opt-letter { color: var(--ok); border-color: var(--ok); }
+.option-btn.wrong { border-color: var(--bad); background: var(--bad-soft); }
+.option-btn.wrong .opt-letter { color: var(--bad); border-color: var(--bad); }
+
 .tag-l1 {
   font-weight: 500;
   color: var(--accent);

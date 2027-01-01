@@ -141,6 +141,7 @@
       p.l2 = p.l2 || [];
       p.l3 = p.l3 || [];
       p.options = p.options || [];
+      p.review = p.review || "";
     });
     banks[b.subject] = b;
     var s = subjectById[b.subject];
@@ -300,37 +301,50 @@
       .concat(p.l3.map(function (t) { return chip("l3", t); }));
     var tagsHtml = allTags.length ? '<div class="tags">' + allTags.join("") + "</div>" : "";
 
-    var optionsHtml = "";
-    if (p.options.length) {
-      optionsHtml = '<ul class="options">' + p.options.map(function (o, i) {
-        return '<li><span class="opt-letter">' + "ABCDEFGH".charAt(i) + '</span><span>' + fmt(o) + "</span></li>";
-      }).join("") + "</ul>";
-    }
-    var answerHtml = "";
-    if (p.answer) {
-      answerHtml += '<div class="answer-row"><span class="answer-label">答案</span><div class="answer-content">' + fmt(p.answer) + "</div></div>";
-    }
-    if (p.analysis) {
-      answerHtml += '<div class="answer-row"><span class="answer-label">解析</span><div class="answer-content">' + fmt(p.analysis) + "</div></div>";
-    }
-    var figureHtml = p.figure
-      ? '<img class="figure" src="' + esc(p.figure) + '" alt="题目配图" loading="lazy">'
-      : "";
     var s = subjectById[bank.subject];
     var ctxLabel = ctx.mode === "search"
       ? '<a class="item-ctx" href="#/bank/' + encodeURIComponent(bank.subject) + "?focus=" + encodeURIComponent(p.id) + '">' +
         esc(s ? s.name : bank.subject) + " · 题库</a>"
       : "";
     var titleHtml = p.title ? '<div class="title">' + esc(p.title) + "</div>" : "";
+    var figureHtml = p.figure
+      ? '<img class="figure" src="' + esc(p.figure) + '" alt="题目配图" loading="lazy">'
+      : "";
 
-    return '<article class="item item-question bank-item" id="p-' + esc(p.id) + '">' +
-      '<div class="item-head"><span class="badge badge-q">题目</span><span class="bank-no">第 ' + (idx + 1) + " 题</span>" + ctxLabel + "</div>" +
+    /* 选择题：点选项后判断对错并展开答案；其他题直接展开答案、解析、点评 */
+    var interactive = p.options.length > 0 && !!p.answerKey;
+    var optionsHtml = "";
+    if (p.options.length) {
+      optionsHtml = '<ul class="options bank-options">' + p.options.map(function (o, i) {
+        var letter = "ABCDEFGH".charAt(i);
+        if (interactive) {
+          return '<li><button type="button" class="option-btn" data-pick="' + letter + '">' +
+            '<span class="opt-letter">' + letter + "</span>" +
+            '<span class="opt-text">' + fmt(o) + "</span></button></li>";
+        }
+        return '<li><span class="opt-letter">' + letter + "</span><span>" + fmt(o) + "</span></li>";
+      }).join("") + "</ul>";
+    }
+
+    var answerBody = p.answer ? blocks(p.answer) : '<p class="muted">暂无答案</p>';
+    var analysisBody = p.analysis ? blocks(p.analysis) : '<p class="muted">暂无解析</p>';
+    var reviewBody = p.review ? blocks(p.review) : '<p class="muted">暂无点评</p>';
+
+    var reveal =
+      '<div class="pick-result" hidden></div>' +
+      '<section class="bank-sec"><div class="sec-label sec-answer">答案</div><div class="sec-body">' + answerBody + "</div></section>" +
+      '<section class="bank-sec"><div class="sec-label sec-analysis">解析</div><div class="sec-body">' + analysisBody + "</div></section>" +
+      '<section class="bank-sec"><div class="sec-label sec-review">点评</div><div class="sec-body">' + reviewBody + "</div></section>";
+
+    return '<article class="item item-question bank-item' + (interactive ? " is-choice" : " is-revealed") + '" id="p-' + esc(p.id) + '"' +
+      (interactive ? ' data-answer-key="' + esc(p.answerKey) + '"' : "") + ">" +
+      '<div class="item-head"><span class="badge badge-q">题目</span><span class="bank-id">' + esc(p.id) + "</span>" + ctxLabel + "</div>" +
       titleHtml +
+      '<section class="bank-sec bank-sec-stem"><div class="sec-label sec-stem">题目</div>' +
       '<div class="stem">' + fmt(p.stem || "") + "</div>" +
-      figureHtml + optionsHtml + tagsHtml +
-      (answerHtml
-        ? '<button type="button" class="toggle" data-toggle-answer>显示答案</button><div class="answer" hidden>' + answerHtml + "</div>"
-        : "") +
+      figureHtml + optionsHtml + "</section>" +
+      '<div class="bank-reveal"' + (interactive ? " hidden" : "") + ">" + reveal + "</div>" +
+      tagsHtml +
       "</article>";
   }
 
@@ -609,10 +623,42 @@
   });
 
   app.addEventListener("click", function (e) {
+    /* 选择题：点选项判断对错，展开答案 / 解析 / 点评 */
+    var pick = e.target.closest ? e.target.closest("[data-pick]") : null;
+    if (pick) {
+      var card = pick.closest(".bank-item");
+      if (!card) return;
+      var key = card.getAttribute("data-answer-key");
+      var chosen = pick.getAttribute("data-pick");
+      var correct = chosen === key;
+      card.classList.remove("is-correct", "is-wrong");
+      card.classList.add(correct ? "is-correct" : "is-wrong");
+      var btns = card.querySelectorAll("[data-pick]");
+      for (var i = 0; i < btns.length; i++) {
+        var b = btns[i];
+        b.classList.remove("selected", "correct", "wrong");
+        var letter = b.getAttribute("data-pick");
+        if (letter === key) b.classList.add("correct");
+        if (letter === chosen) {
+          b.classList.add("selected");
+          if (!correct) b.classList.add("wrong");
+        }
+      }
+      var reveal = card.querySelector(".bank-reveal");
+      if (reveal) reveal.removeAttribute("hidden");
+      var result = card.querySelector(".pick-result");
+      if (result) {
+        result.removeAttribute("hidden");
+        result.className = "pick-result " + (correct ? "ok" : "bad");
+        result.textContent = correct ? "回答正确！" : "回答错误，正确答案是 " + key + "。";
+      }
+      return;
+    }
+
     var btn = e.target.closest ? e.target.closest("[data-toggle-answer]") : null;
     if (!btn) return;
-    var card = btn.closest(".item");
-    var ans = card.querySelector(".answer");
+    var card2 = btn.closest(".item");
+    var ans = card2.querySelector(".answer");
     if (!ans) return;
     if (ans.hasAttribute("hidden")) {
       ans.removeAttribute("hidden");
