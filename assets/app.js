@@ -93,10 +93,39 @@
       .filter(function (x) { return x.title && x.body; });
   }
 
-  /* 导入长文档（data/docs.js 等文件往 window.SITE_DOCS 里 push 的对象） */
+  /* 化学 / 生物：按教材分册 → 章 → 节 三级检索（字体第二、第三大的加粗标题） */
+  var KB3_L1 = {
+    chemistry: ["必修一", "必修二", "选必一", "选必二", "选必三", "通用", "易错库"],
+    biology: ["必修一", "必修二", "选必一", "选必二", "选必三"]
+  };
+  subjects.forEach(function (s) {
+    if (KB3_L1[s.id]) {
+      s.navMode = "kb3";
+      s.l1Order = KB3_L1[s.id];
+    }
+  });
+
+  /* 导入长文档（data/kb_*.js 往 window.SITE_DOCS 里 push 的对象） */
   (window.SITE_DOCS || []).forEach(function (doc, di) {
     var s = subjectById[doc.subject];
     if (!s || !doc.body) return;
+    if (doc.html) {
+      // 直读 Word 生成：保留原格式、原编号、插图位置，正文已是 HTML（公式已由 KaTeX 渲染）
+      if (s.navMode !== "kb3" && !s.chapters.some(function (c) { return c.id === doc.chapterId; })) {
+        s.chapters.push({ id: doc.chapterId, name: doc.chapter });
+      }
+      s.items.push({
+        id: doc.chapterId + "-" + (di + 1),
+        kind: "note",
+        chapter: doc.chapterId,
+        tags: (doc.tags || []).slice(),
+        title: doc.title || "",
+        body: doc.body,
+        html: true,
+        nav: doc.nav || null
+      });
+      return;
+    }
     if (!s.chapters.some(function (c) { return c.id === doc.chapterId; })) {
       s.chapters.push({ id: doc.chapterId, name: doc.chapter });
     }
@@ -248,7 +277,10 @@
   function itemHtml(s, it, ctx) {
     var ctxLabel = "";
     if (ctx.mode === "search") {
-      ctxLabel = '<span class="item-ctx">' + esc(s.name + " · " + s.chapterName(it.chapter)) + "</span>";
+      var where = it.nav
+        ? [it.nav.l1, it.nav.l2, it.nav.l3].filter(Boolean).join(" / ")
+        : s.name + " · " + s.chapterName(it.chapter);
+      ctxLabel = '<span class="item-ctx">' + esc(where) + "</span>";
     }
 
     var tagsHtml = "";
@@ -267,7 +299,7 @@
       return '<article class="item item-note">' +
         '<div class="item-head"><span class="badge badge-note">笔记</span>' + ctxLabel + "</div>" +
         '<div class="title">' + esc(it.title || "") + "</div>" +
-        '<div class="body">' + blocks(it.body || "") + "</div>" +
+        '<div class="body' + (it.html ? " kb-body" : "") + '">' + (it.html ? it.body : blocks(it.body || "")) + "</div>" +
         tagsHtml +
         "</article>";
     }
@@ -594,7 +626,99 @@
       '<div class="subject-grid">' + cards + "</div>";
   }
 
+  /* ---------- 化学 / 生物：教材 → 章 → 节 三级检索 ---------- */
+  function renderKb3(s, params) {
+    var notes = s.items.filter(function (it) { return it.kind === "note" && it.nav; });
+    var l1Order = s.l1Order || [];
+    var l1 = params.get("l1") || "";
+    var l2 = params.get("l2") || "";
+    var l3 = params.get("l3") || "";
+    if (l1 && l1Order.indexOf(l1) === -1) l1 = "";
+
+    function uniqueOrdered(list, key) {
+      var seen = {}, out = [];
+      list.forEach(function (it) {
+        var v = it.nav[key];
+        if (v && !seen[v]) { seen[v] = true; out.push(v); }
+      });
+      return out;
+    }
+    var l2List = uniqueOrdered(l1 ? notes.filter(function (it) { return it.nav.l1 === l1; }) : notes, "l2");
+    if (l2 && l2List.indexOf(l2) === -1) l2 = "";
+    var inL2 = notes.filter(function (it) {
+      return (!l1 || it.nav.l1 === l1) && (!l2 || it.nav.l2 === l2);
+    });
+    var l3List = uniqueOrdered(inL2, "l3");
+    if (l3 && l3List.indexOf(l3) === -1) l3 = "";
+
+    function href(a, b, c) {
+      var qs = [];
+      if (a) qs.push("l1=" + encodeURIComponent(a));
+      if (b) qs.push("l2=" + encodeURIComponent(b));
+      if (c) qs.push("l3=" + encodeURIComponent(c));
+      return "#/s/" + encodeURIComponent(s.id) + (qs.length ? "?" + qs.join("&") : "");
+    }
+    function row(label, dim, list, counts, choose) {
+      var active = { l1: l1, l2: l2, l3: l3 }[dim];
+      return '<div class="filter-row"><span class="filter-label">' + label + "</span>" +
+        '<a class="chip' + (active ? "" : " active") + '" href="' + choose("") + '">全部</a>' +
+        list.map(function (t) {
+          var on = active === t;
+          var n = counts[t] || 0;
+          return '<a class="chip' + (on ? " active" : "") + (n ? "" : " is-zero") + '" href="' + choose(on ? "" : t) + '">' +
+            esc(t) + "<i>" + n + "</i></a>";
+        }).join("") + "</div>";
+    }
+    var c1 = {}, c2 = {}, c3 = {};
+    notes.forEach(function (it) {
+      if (it.nav.l1) c1[it.nav.l1] = (c1[it.nav.l1] || 0) + 1;
+      if (!l1 || it.nav.l1 === l1) c2[it.nav.l2] = (c2[it.nav.l2] || 0) + 1;
+      if ((!l1 || it.nav.l1 === l1) && (!l2 || it.nav.l2 === l2) && it.nav.l3)
+        c3[it.nav.l3] = (c3[it.nav.l3] || 0) + 1;
+    });
+    var row1 = row("一级", "l1", l1Order, c1, function (v) { return href(v, "", ""); });
+    var row2 = row("二级", "l2", l2List, c2, function (v) { return href(l1, v, ""); });
+    var row3 = l3List.length
+      ? row("三级", "l3", l3List, c3, function (v) { return href(l1, l2, v); })
+      : '<div class="filter-row"><span class="filter-label">三级</span>' +
+        '<a class="chip active" href="' + href(l1, l2, "") + '">全部</a>' +
+        '<span class="filter-hint">当前范围没有字体第三大的加粗小标题</span></div>';
+
+    var shown = notes.filter(function (it) {
+      return (!l1 || it.nav.l1 === l1) && (!l2 || it.nav.l2 === l2) && (!l3 || it.nav.l3 === l3);
+    });
+    var summary = '<div class="bank-summary"><span>共 <b>' + notes.length + "</b> 节" +
+      ((l1 || l2 || l3) ? "，当前筛选出 <b>" + shown.length + "</b> 节" : "") + "</span>" +
+      ((l1 || l2 || l3) ? '<a href="' + href("", "", "") + '">清空筛选</a>' : "") + "</div>";
+
+    var content = "";
+    if (!shown.length) {
+      content = '<p class="empty">' + (l1 === "选必三" && !l2 && !l3
+        ? "选必三暂时没有知识点。"
+        : "这里还没有内容，后面会慢慢补上。") + "</p>";
+    } else {
+      var lastL1 = "", lastL2 = "";
+      shown.forEach(function (it) {
+        if (!l1 && it.nav.l1 !== lastL1) {
+          lastL1 = it.nav.l1; lastL2 = "";
+          content += '<h2 class="chapter-title">' + esc(lastL1) + "</h2>";
+        }
+        if (!l2 && it.nav.l2 !== lastL2) {
+          lastL2 = it.nav.l2;
+          content += '<h3 class="kb-l2-title">' + esc(lastL2) + "</h3>";
+        }
+        content += itemHtml(s, it, { mode: "subject", ch: "", tag: "" });
+      });
+    }
+
+    return '<nav class="crumbs"><a href="#/">首页</a><span>/</span><b>' + esc(s.name) + "</b></nav>" +
+      '<div class="subject-head"><div class="subject-head-text"><h1>' + esc(s.name) + '</h1><p class="muted">' +
+      notes.length + " 节知识点 · 按 教材 → 章 → 节 三级检索</p></div></div>" +
+      '<div class="filters">' + row1 + row2 + row3 + "</div>" + summary + content;
+  }
+
   function renderSubject(s, params) {
+    if (s.navMode === "kb3") return renderKb3(s, params);
     var ch = params.get("ch") || "";
     var tag = params.get("tag") || "";
     if (ch && !s.chapters.some(function (c) { return c.id === ch; })) ch = "";

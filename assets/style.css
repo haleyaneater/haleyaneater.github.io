@@ -581,6 +581,54 @@ a.item-ctx:hover { color: var(--accent); }
 .proof-btn-ok.active { color: var(--ok); border-color: var(--ok); background: var(--ok-soft); font-weight: 600; }
 .proof-btn-bad.active { color: var(--bad); border-color: var(--bad); background: var(--bad-soft); font-weight: 600; }
 
+/* ---------- Word 直读知识库：原位置插图、原格式、原编号 ---------- */
+.kb-body { line-height: 1.85; }
+.kb-body p { margin: 0 0 .55em; }
+.kb-body p:last-child { margin-bottom: 0; }
+.kb-body .kb-num {
+  display: inline-block;
+  min-width: 1.6em;
+  margin-right: .15em;
+  font-weight: 600;
+  color: var(--accent);
+}
+.kb-body .kb-img {
+  display: inline-block;
+  max-width: 100%;
+  height: auto;
+  vertical-align: middle;
+  margin: .2em .15em;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+}
+.kb-body .kb-textbox {
+  display: block;
+  margin: .6em 0;
+  padding: .6em .9em;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  background: var(--soft);
+}
+.kb-body .kb-textbox p { margin-bottom: .35em; }
+.kb-body h3.kb-subhead,
+.kb-body h4.kb-subhead {
+  margin: 1em 0 .45em;
+  font-size: 1em;
+  font-weight: 700;
+  color: var(--text);
+}
+.kb-body .kb-math { margin: .4em 0; overflow-x: auto; }
+.kb-l2-title {
+  margin: 1.6em 0 .6em;
+  padding-left: 10px;
+  border-left: 4px solid var(--accent);
+  font-size: 17px;
+  font-weight: 700;
+}
+.item-note .title { font-size: 16px; font-weight: 700; }
+
 .empty {
   padding: 36px 0;
   color: var(--muted);
