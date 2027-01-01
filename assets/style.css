@@ -185,6 +185,29 @@ main {
   font-weight: 600;
   line-height: 1.4;
 }
+.subject-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+.subject-head-text { min-width: 0; }
+.bank-entry {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 8px 14px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  text-decoration: none;
+  transition: border-color 0.15s, transform 0.15s;
+}
+.bank-entry:hover { border-color: var(--accent); transform: translateY(-1px); }
+.bank-entry-title { font-size: 14px; font-weight: 600; line-height: 1.5; color: var(--accent); }
+.bank-entry-meta { font-size: 12px; line-height: 1.5; color: var(--muted); }
 .search-head { margin-bottom: 18px; }
 
 /* 筛选区 */
@@ -228,6 +251,15 @@ main {
   border-color: var(--solid);
   color: var(--solid-fg);
 }
+.chip i {
+  margin-left: 2px;
+  font-style: normal;
+  font-size: 11.5px;
+  opacity: 0.75;
+}
+.chip.chip-sm { padding: 1px 10px; font-size: 12.5px; }
+.chip.is-zero { opacity: 0.5; }
+.filter-hint { font-size: 12.5px; color: var(--muted); }
 .tag {
   display: inline-flex;
   align-items: center;
@@ -304,7 +336,8 @@ main {
   gap: 8px;
   margin-bottom: 8px;
 }
-.item-ctx { font-size: 12px; color: var(--muted); }
+.item-ctx { font-size: 12px; color: var(--muted); text-decoration: none; }
+a.item-ctx:hover { color: var(--accent); }
 .badge {
   flex: none;
   padding: 0 8px;
@@ -395,6 +428,31 @@ main {
   color: var(--accent);
 }
 .answer-content { flex: 1; min-width: 0; }
+
+/* 题库 */
+.bank-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: -8px 0 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.bank-summary b { color: var(--text); font-weight: 600; }
+.bank-summary a { color: var(--accent); text-decoration: none; }
+.bank-summary a:hover { text-decoration: underline; }
+.bank-no { flex: none; font-size: 12px; color: var(--muted); }
+.tag-l1 {
+  font-weight: 500;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: transparent;
+}
+.tag-l1:hover { border-color: var(--accent); }
+.tag-l2 { font-weight: 500; color: var(--text); }
+.tag-l3 { color: var(--muted); }
+.item.focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 
 .empty {
   padding: 36px 0;

@@ -129,6 +129,28 @@
     s.questions = s.items.length - s.notes;
   });
 
+  /* 题库（data/bank_*.js）：题目和知识点条目分开，按 一级/二级/三级 标签筛选 */
+  var banks = {};
+  [window.BANK_MATH].filter(Boolean).forEach(function (b) {
+    b.problems = b.problems || [];
+    b.l1 = b.l1 || [];
+    b.l2 = b.l2 || [];
+    b.problems.forEach(function (p, i) {
+      p.id = p.id || b.subject + "-" + (i + 1);
+      p.l1 = p.l1 || [];
+      p.l2 = p.l2 || [];
+      p.l3 = p.l3 || [];
+      p.options = p.options || [];
+    });
+    banks[b.subject] = b;
+    var s = subjectById[b.subject];
+    if (s) {
+      s.bank = b;
+      s.bankCount = b.problems.length;
+      s.questions += b.problems.length;
+    }
+  });
+
   function subjectHref(id, ch, tag) {
     var qs = [];
     if (ch) qs.push("ch=" + encodeURIComponent(ch));
@@ -236,6 +258,167 @@
       "</article>";
   }
 
+  /* ---------- 题库 ---------- */
+
+  function splitList(v) {
+    return String(v || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean);
+  }
+
+  function bankHref(bank, sel) {
+    var qs = [];
+    ["l1", "l2", "l3"].forEach(function (k) {
+      var list = (sel && sel[k]) || [];
+      if (list.length) qs.push(k + "=" + list.map(encodeURIComponent).join(","));
+    });
+    return "#/bank/" + encodeURIComponent(bank.subject) + (qs.length ? "?" + qs.join("&") : "");
+  }
+
+  function toggleTag(list, t) {
+    return list.indexOf(t) === -1 ? list.concat([t]) : list.filter(function (x) { return x !== t; });
+  }
+
+  function matchAny(have, want) {
+    if (!want.length) return true;
+    return want.some(function (t) { return have.indexOf(t) !== -1; });
+  }
+
+  function bankCardHtml(bank, p, idx, ctx) {
+    var sel = ctx.sel || { l1: [], l2: [], l3: [] };
+    function tagLink(dim, t) {
+      var next = ctx.mode === "bank"
+        ? { l1: sel.l1.slice(), l2: sel.l2.slice(), l3: sel.l3.slice() }
+        : { l1: [], l2: [], l3: [] };
+      next[dim] = toggleTag(next[dim], t);
+      return bankHref(bank, next);
+    }
+    function chip(dim, t) {
+      var active = sel[dim].indexOf(t) !== -1;
+      return '<a class="tag tag-' + dim + (active ? " active" : "") + '" href="' + tagLink(dim, t) + '">' + esc(t) + "</a>";
+    }
+    var allTags = p.l1.map(function (t) { return chip("l1", t); })
+      .concat(p.l2.map(function (t) { return chip("l2", t); }))
+      .concat(p.l3.map(function (t) { return chip("l3", t); }));
+    var tagsHtml = allTags.length ? '<div class="tags">' + allTags.join("") + "</div>" : "";
+
+    var optionsHtml = "";
+    if (p.options.length) {
+      optionsHtml = '<ul class="options">' + p.options.map(function (o, i) {
+        return '<li><span class="opt-letter">' + "ABCDEFGH".charAt(i) + '</span><span>' + fmt(o) + "</span></li>";
+      }).join("") + "</ul>";
+    }
+    var answerHtml = "";
+    if (p.answer) {
+      answerHtml += '<div class="answer-row"><span class="answer-label">答案</span><div class="answer-content">' + fmt(p.answer) + "</div></div>";
+    }
+    if (p.analysis) {
+      answerHtml += '<div class="answer-row"><span class="answer-label">解析</span><div class="answer-content">' + fmt(p.analysis) + "</div></div>";
+    }
+    var figureHtml = p.figure
+      ? '<img class="figure" src="' + esc(p.figure) + '" alt="题目配图" loading="lazy">'
+      : "";
+    var s = subjectById[bank.subject];
+    var ctxLabel = ctx.mode === "search"
+      ? '<a class="item-ctx" href="#/bank/' + encodeURIComponent(bank.subject) + "?focus=" + encodeURIComponent(p.id) + '">' +
+        esc(s ? s.name : bank.subject) + " · 题库</a>"
+      : "";
+    var titleHtml = p.title ? '<div class="title">' + esc(p.title) + "</div>" : "";
+
+    return '<article class="item item-question bank-item" id="p-' + esc(p.id) + '">' +
+      '<div class="item-head"><span class="badge badge-q">题目</span><span class="bank-no">第 ' + (idx + 1) + " 题</span>" + ctxLabel + "</div>" +
+      titleHtml +
+      '<div class="stem">' + fmt(p.stem || "") + "</div>" +
+      figureHtml + optionsHtml + tagsHtml +
+      (answerHtml
+        ? '<button type="button" class="toggle" data-toggle-answer>显示答案</button><div class="answer" hidden>' + answerHtml + "</div>"
+        : "") +
+      "</article>";
+  }
+
+  function renderBank(bank, params) {
+    var s = subjectById[bank.subject];
+    var sel = {
+      l1: splitList(params.get("l1")).filter(function (t) { return bank.l1.indexOf(t) !== -1; }),
+      l2: splitList(params.get("l2")).filter(function (t) { return bank.l2.indexOf(t) !== -1; }),
+      l3: []
+    };
+
+    // 一级数量看全库；二级数量只在已选一级内统计；三级列表只在已选一级+二级内出现
+    var l1Counts = {}, l2Counts = {};
+    bank.l1.forEach(function (t) { l1Counts[t] = 0; });
+    bank.l2.forEach(function (t) { l2Counts[t] = 0; });
+    bank.problems.forEach(function (p) {
+      p.l1.forEach(function (t) { if (t in l1Counts) l1Counts[t]++; });
+      if (matchAny(p.l1, sel.l1)) {
+        p.l2.forEach(function (t) { if (t in l2Counts) l2Counts[t]++; });
+      }
+    });
+
+    var scope = bank.problems.filter(function (p) {
+      return matchAny(p.l1, sel.l1) && matchAny(p.l2, sel.l2);
+    });
+    var l3Counts = {}, l3List = [];
+    scope.forEach(function (p) {
+      p.l3.forEach(function (t) {
+        if (!(t in l3Counts)) { l3Counts[t] = 0; l3List.push(t); }
+        l3Counts[t]++;
+      });
+    });
+    l3List.sort(function (a, b) { return l3Counts[b] - l3Counts[a] || a.localeCompare(b, "zh"); });
+    // 上层筛选变化后，已不在当前范围内的三级标签自动忽略
+    sel.l3 = splitList(params.get("l3")).filter(function (t) { return l3List.indexOf(t) !== -1; });
+
+    var shown = scope.filter(function (p) { return matchAny(p.l3, sel.l3); });
+
+    function hrefWith(dim, list) {
+      var o = { l1: sel.l1, l2: sel.l2, l3: sel.l3 };
+      o[dim] = list;
+      return bankHref(bank, o);
+    }
+    function chipRow(label, dim, list, counts, sm) {
+      var cls = "chip" + (sm ? " chip-sm" : "");
+      return '<div class="filter-row"><span class="filter-label">' + label + "</span>" +
+        '<a class="' + cls + (sel[dim].length ? "" : " active") + '" href="' + hrefWith(dim, []) + '">全部</a>' +
+        list.map(function (t) {
+          var active = sel[dim].indexOf(t) !== -1;
+          var n = counts[t] || 0;
+          return '<a class="' + cls + (active ? " active" : "") + (n ? "" : " is-zero") + '" href="' + hrefWith(dim, toggleTag(sel[dim], t)) + '">' +
+            esc(t) + "<i>" + n + "</i></a>";
+        }).join("") + "</div>";
+    }
+
+    var row1 = chipRow("一级", "l1", bank.l1, l1Counts, false);
+    var row2 = chipRow("二级", "l2", bank.l2, l2Counts, false);
+    var row3 = l3List.length
+      ? chipRow("三级", "l3", l3List, l3Counts, true)
+      : '<div class="filter-row"><span class="filter-label">三级</span>' +
+        '<a class="chip chip-sm' + (sel.l3.length ? "" : " active") + '" href="' + hrefWith("l3", []) + '">全部</a>' +
+        '<span class="filter-hint">' + (bank.problems.length ? "当前分类下暂无三级标签" : "题目录入后显示") + "</span></div>";
+
+    var activeCount = sel.l1.length + sel.l2.length + sel.l3.length;
+    var clearHref = bankHref(bank, { l1: [], l2: [], l3: [] });
+    var summary = '<div class="bank-summary"><span>共 <b>' + bank.problems.length + "</b> 题" +
+      (activeCount ? "，当前筛选出 <b>" + shown.length + "</b> 题" : "") + "</span>" +
+      (activeCount ? '<a href="' + clearHref + '">清空筛选</a>' : "") + "</div>";
+
+    var content;
+    if (!bank.problems.length) {
+      content = '<p class="empty">题库正在整理中，题目会陆续加入。</p>';
+    } else if (!shown.length) {
+      content = '<p class="empty">没有符合当前筛选条件的题目，<a href="' + clearHref + '">清空筛选</a>。</p>';
+    } else {
+      content = shown.map(function (p) {
+        return bankCardHtml(bank, p, bank.problems.indexOf(p), { mode: "bank", sel: sel });
+      }).join("");
+    }
+
+    return '<nav class="crumbs"><a href="#/">首页</a><span>/</span><a href="' + subjectHref(bank.subject, "", "") + '">' +
+      esc(s ? s.name : bank.subject) + '</a><span>/</span><b>题库</b></nav>' +
+      '<div class="subject-head"><div class="subject-head-text"><h1>' + esc(s ? s.name : "") + "题库</h1>" +
+      '<p class="muted">按 一级 / 二级 / 三级 标签筛选，标签可多选，再点一次取消</p></div></div>' +
+      '<div class="filters">' + row1 + row2 + row3 + "</div>" +
+      summary + content;
+  }
+
   function renderHome() {
     var notes = 0;
     var qs = 0;
@@ -313,8 +496,17 @@
       }
     }
 
+    var bankEntry = "";
+    if (s.bank) {
+      bankEntry = '<a class="bank-entry" href="#/bank/' + encodeURIComponent(s.id) + '">' +
+        '<span class="bank-entry-title">题库</span>' +
+        '<span class="bank-entry-meta">' + s.bank.problems.length + " 题 · 三级标签筛选</span>" +
+        "</a>";
+    }
+
     return '<nav class="crumbs"><a href="#/">首页</a><span>/</span><b>' + esc(s.name) + "</b></nav>" +
-      '<div class="subject-head"><h1>' + esc(s.name) + '</h1><p class="muted">' + s.notes + " 个知识点 · " + s.questions + " 道题目</p></div>" +
+      '<div class="subject-head"><div class="subject-head-text"><h1>' + esc(s.name) + '</h1><p class="muted">' +
+      s.notes + " 个知识点 · " + s.questions + " 道题目</p></div>" + bankEntry + "</div>" +
       '<div class="filters">' + chaptersBar + tagsBar + "</div>" +
       content;
   }
@@ -335,6 +527,16 @@
         if (ok) hits.push({ s: s, it: it });
       });
     });
+    Object.keys(banks).forEach(function (bid) {
+      var bank = banks[bid];
+      bank.problems.forEach(function (p, idx) {
+        var hay = [p.title || "", p.stem || "", p.options.join(" "), p.answer || "", p.analysis || "",
+          p.l1.concat(p.l2).concat(p.l3).join(" ")]
+          .join(" ")
+          .toLowerCase();
+        if (terms.every(function (t) { return hay.indexOf(t) !== -1; })) hits.push({ bank: bank, p: p, idx: idx });
+      });
+    });
 
     var html = head + '<div class="search-head"><h1>搜索：“' + esc(q) + '”</h1>' +
       '<p class="muted">共找到 ' + hits.length + " 条结果</p></div>";
@@ -342,6 +544,7 @@
       html += '<p class="empty">没有找到相关内容，换个关键词试试。</p>';
     } else {
       html += hits.map(function (h) {
+        if (h.bank) return bankCardHtml(h.bank, h.p, h.idx, { mode: "search" });
         return itemHtml(h.s, h.it, { mode: "search" });
       }).join("");
     }
@@ -357,10 +560,21 @@
     var path = qi === -1 ? raw : raw.slice(0, qi);
     var params = new URLSearchParams(qi === -1 ? "" : raw.slice(qi + 1));
 
+    var focusId = "";
     if (path === "/search") {
       var q = (params.get("q") || "").trim();
       if (searchInput.value !== q) searchInput.value = q;
       app.innerHTML = renderSearch(q);
+    } else if (path.indexOf("/bank/") === 0) {
+      var bid = decodeURIComponent(path.slice(6));
+      var bank = banks[bid];
+      if (searchInput.value) searchInput.value = "";
+      if (!bank) {
+        app.innerHTML = '<p class="empty">没有找到这个题库，<a href="#/">回到首页</a>。</p>';
+      } else {
+        app.innerHTML = renderBank(bank, params);
+        focusId = params.get("focus") || "";
+      }
     } else if (path.indexOf("/s/") === 0) {
       var id = decodeURIComponent(path.slice(3));
       var s = subjectById[id];
@@ -375,6 +589,13 @@
       app.innerHTML = renderHome();
     }
     window.scrollTo(0, 0);
+    if (focusId) {
+      var el = document.getElementById("p-" + focusId);
+      if (el) {
+        if (el.classList) el.classList.add("focus");
+        if (el.scrollIntoView) el.scrollIntoView({ block: "center" });
+      }
+    }
   }
 
   searchInput.addEventListener("input", function () {
