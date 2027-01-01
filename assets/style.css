@@ -363,12 +363,16 @@ a.item-ctx:hover { color: var(--accent); }
   line-height: 1.5;
 }
 .stem { font-weight: 500; }
+.stem p { margin: 0 0 6px; }
+.stem p:last-child { margin-bottom: 0; }
 .figure {
   display: block;
   max-width: 100%;
   margin: 10px 0 2px;
   border-radius: 8px;
 }
+.figure-block { margin: 10px 0 4px; }
+.figure-block .figure { margin: 0; }
 .options {
   display: flex;
   flex-direction: column;

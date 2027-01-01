@@ -222,6 +222,12 @@
     while (i < lines.length) {
       var line = lines[i];
       if (!line.trim()) { i++; continue; }
+      var im = /^\s*!\[([^\]]*)\]\(([^)\s]+)\)\s*$/.exec(line);
+      if (im) {
+        out.push('<div class="figure-block"><img class="figure" src="' + esc(im[2]) + '" alt="' + esc(im[1]) + '" loading="lazy"></div>');
+        i++;
+        continue;
+      }
       if (/^\s*\|.*\|\s*$/.test(line)) {
         var rows = [];
         while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) { rows.push(lines[i]); i++; }
@@ -381,7 +387,7 @@
       proofBadgeHtml(proofOf(bank, p)) + ctxLabel + "</div>" +
       titleHtml +
       '<section class="bank-sec bank-sec-stem"><div class="sec-label sec-stem">题目</div>' +
-      '<div class="stem">' + fmt(p.stem || "") + "</div>" +
+      '<div class="stem">' + (p.stem ? blocks(p.stem) : "") + "</div>" +
       figureHtml + optionsHtml + "</section>" +
       '<div class="bank-reveal"' + (interactive ? " hidden" : "") + ">" + reveal + "</div>" +
       tagsHtml +
@@ -478,6 +484,13 @@
 
   /* ---------- 题目校对页（只显示 OCR 出来的文字，不显示原题图片） ---------- */
 
+  /* 校对页只看文字：把题干 / 解析里单独成行的示意图标记换成文字占位，不显示图片 */
+  function stripFigures(s) {
+    return String(s == null ? "" : s).replace(/^\s*!\[([^\]]*)\]\([^)]+\)\s*$/gm, function (_, alt) {
+      return "［" + (alt ? "图：" + alt : "示意图") + "］";
+    });
+  }
+
   function proofCardHtml(bank, p) {
     var st = proofOf(bank, p);
     var tags = [];
@@ -489,7 +502,7 @@
     tags = tags.join("");
     function sec(cls, label, body, emptyText) {
       return '<section class="bank-sec"><div class="sec-label ' + cls + '">' + label + "</div>" +
-        '<div class="sec-body">' + (body ? blocks(body) : '<p class="muted">' + emptyText + "</p>") + "</div></section>";
+        '<div class="sec-body">' + (body ? blocks(stripFigures(body)) : '<p class="muted">' + emptyText + "</p>") + "</div></section>";
     }
     var optionsHtml = "";
     if (p.options.length) {
@@ -506,7 +519,7 @@
       '<div class="item-head"><span class="bank-id">' + esc(p.id) + "</span>" + proofBadgeHtml(st) + "</div>" +
       (tags ? '<div class="tags">' + tags + "</div>" : "") +
       '<section class="bank-sec bank-sec-stem"><div class="sec-label sec-stem">题目</div>' +
-      '<div class="stem">' + fmt(p.stem || "") + "</div>" + optionsHtml + "</section>" +
+      '<div class="stem">' + (p.stem ? blocks(stripFigures(p.stem)) : "") + "</div>" + optionsHtml + "</section>" +
       sec("sec-answer", "答案", p.answer, "暂无答案") +
       sec("sec-analysis", "解析", p.analysis, "暂无解析") +
       sec("sec-review", "点评", p.review, "暂无点评") +
